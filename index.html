@@ -111,7 +111,7 @@
     <img id="camImg" alt="로봇 카메라 영상" hidden>
     <div id="camMsg" class="cam-msg">카메라 영상을 기다리는 중...</div>
   </div>
-  <div class="meta" style="margin-top:8px">마지막 영상: <b id="camAge">--</b> · 초당 <b id="camFps">0</b>장</div>
+  <div class="meta" style="margin-top:8px">카메라: <b id="camOnline">--</b> · 마지막 영상: <b id="camAge">--</b> · 초당 <b id="camFps">0</b>장</div>
 </section>
 
 <section class="card">
@@ -156,12 +156,13 @@
 
 // ===== 설정: ESP32 코드의 값과 반드시 같게 맞추세요 =====
 const BROKER_URL   = "wss://broker.hivemq.com:8884/mqtt";      // 브라우저는 WebSocket(wss) 포트를 씁니다
-const TOPIC_PREFIX = "anyohan-fire-robot-CHANGE-ME/robot1";     // 남이 못 맞히는 문자열로 바꾸세요
+const TOPIC_PREFIX = "fire-robot-CHANGE-ME/robot1";     // ESP32-CAM, 로봇 ESP32 코드와 같은 값. 남이 못 맞히는 문자열로 바꾸세요
 
 const T_CMD    = TOPIC_PREFIX + "/command";   // 대시보드 -> 로봇 (명령)
 const T_STATUS = TOPIC_PREFIX + "/status";    // 로봇 -> 대시보드 (센서/상태, JSON)
 const T_ONLINE = TOPIC_PREFIX + "/online";    // 로봇 접속 여부 ("online"/"offline")
 const T_CAM    = TOPIC_PREFIX + "/camera";    // ESP32-CAM -> 대시보드 (JPEG 한 장씩, 바이너리)
+const T_CAM_ONLINE = TOPIC_PREFIX + "/camera/online";   // ESP32-CAM 접속 여부 ("online"/"offline")
 
 // ===== 화면 표시용 사전 =====
 const STATE_LABEL = { SAFE: "안전", GAS: "가스 감지", HIGH_TEMP: "고온 감지", FLAME: "불꽃 감지", FIRE_DETECTED: "화재 감지!" };
@@ -201,7 +202,7 @@ function setRobotBadge(on) {
 client.on("connect", () => {
   setMqttBadge(true, "서버 연결됨");
   log("브로커 연결됨");
-  client.subscribe([T_STATUS, T_ONLINE, T_CAM], { qos: 0 }, (err) => { if (err) log("구독 실패: " + err.message); });
+  client.subscribe([T_STATUS, T_ONLINE, T_CAM, T_CAM_ONLINE], { qos: 0 }, (err) => { if (err) log("구독 실패: " + err.message); });
 });
 client.on("reconnect", () => { setMqttBadge(false, "재접속 중"); });
 client.on("offline",   () => { setMqttBadge(false, "서버 끊김"); });
@@ -209,6 +210,7 @@ client.on("error",     (e) => { log("오류: " + e.message); });
 
 client.on("message", (topic, payload) => {
   if (topic === T_CAM) { showCameraFrame(payload); return; }   // 영상은 글자로 바꾸지 않고 바로 처리
+  if (topic === T_CAM_ONLINE) { setCamOnline(payload.toString() === "online"); return; }
   const text = payload.toString();
   if (topic === T_ONLINE) {
     setRobotBadge(text === "online");
@@ -318,6 +320,15 @@ function showCameraFrame(payload) {
     camBusy = false;
   };
   probe.src = url;
+}
+
+let camOnlineKnown = null;
+function setCamOnline(on) {
+  const el = $("camOnline");
+  el.textContent = on ? "온라인" : "오프라인";
+  el.classList.toggle("stale", !on);
+  if (camOnlineKnown !== on) log("카메라 " + (on ? "온라인" : "오프라인"));
+  camOnlineKnown = on;
 }
 
 setInterval(() => {

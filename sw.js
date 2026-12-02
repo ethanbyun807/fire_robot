@@ -1,7 +1,7 @@
 // 서비스 워커: 앱 화면(껍데기)만 캐시해서 오프라인에서도 앱이 열리게 합니다.
 // MQTT(WebSocket)와 카메라 영상은 캐시하지 않고 항상 실시간으로 받습니다.
 // 파일을 수정해서 다시 배포할 때는 아래 버전 숫자를 올려야 폰이 새 파일을 받습니다.
-const CACHE = "fire-robot-v3";
+const CACHE = "fire-robot-v4";
 const SHELL = [
   "./",
   "./index.html",
